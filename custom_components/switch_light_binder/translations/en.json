@@ -1,0 +1,86 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Switch Light Binder Setup",
+        "description": "Set up the Switch Light Binder integration to synchronize switches with lights.",
+        "data": {
+          "name": "Integration Name"
+        }
+      }
+    },
+    "error": {
+      "unknown": "Unexpected error occurred."
+    },
+    "abort": {
+      "already_configured": "Integration is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Manage Switch Light Bindings",
+        "menu_options": {
+          "add_binding": "Add New Binding",
+          "manage_bindings": "View Current Bindings", 
+          "remove_binding": "Remove Binding"
+        }
+      },
+      "add_binding": {
+        "title": "Add Switch Light Binding",
+        "description": "Select a light and switches to bind together for synchronized control.",
+        "data": {
+          "light_entity_id": "Light Entity",
+          "switch_entity_ids": "Switch Entities"
+        }
+      },
+      "manage_bindings": {
+        "title": "Current Bindings",
+        "description": "Current switch-light bindings:\n\n{bindings}",
+        "data": {}
+      },
+      "remove_binding": {
+        "title": "Remove Switch Light Binding", 
+        "description": "Select a light to remove bindings from. Leave switches empty to remove all.",
+        "data": {
+          "light_entity_id": "Light Entity",
+          "switch_entity_ids": "Switch Entities (optional)"
+        }
+      }
+    },
+    "error": {
+      "add_failed": "Failed to add binding. Check that entities exist and are valid.",
+      "remove_failed": "Failed to remove binding. Please try again."
+    }
+  },
+  "services": {
+    "add_binding": {
+      "name": "Add Binding",
+      "description": "Bind one or more switches to a light for synchronized control",
+      "fields": {
+        "light_entity_id": {
+          "name": "Light Entity",
+          "description": "The light entity to bind switches to"
+        },
+        "switch_entity_ids": {
+          "name": "Switch Entities", 
+          "description": "The switch entities to bind to the light"
+        }
+      }
+    },
+    "remove_binding": {
+      "name": "Remove Binding",
+      "description": "Remove binding between switches and a light",
+      "fields": {
+        "light_entity_id": {
+          "name": "Light Entity",
+          "description": "The light entity to remove bindings from"
+        },
+        "switch_entity_ids": {
+          "name": "Switch Entities",
+          "description": "Specific switch entities to unbind (leave empty to remove all)"
+        }
+      }
+    }
+  }
+}

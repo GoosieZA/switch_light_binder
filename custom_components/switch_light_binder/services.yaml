@@ -1,0 +1,39 @@
+add_binding:
+  name: Add Binding
+  description: Bind one or more switches to a light for synchronized control
+  fields:
+    light_entity_id:
+      name: Light Entity
+      description: The light entity to bind switches to
+      required: true
+      selector:
+        entity:
+          domain: light
+    switch_entity_ids:
+      name: Switch Entities
+      description: The switch entities to bind to the light
+      required: true
+      selector:
+        entity:
+          domain: switch
+          multiple: true
+
+remove_binding:
+  name: Remove Binding
+  description: Remove binding between switches and a light
+  fields:
+    light_entity_id:
+      name: Light Entity
+      description: The light entity to remove bindings from
+      required: true
+      selector:
+        entity:
+          domain: light
+    switch_entity_ids:
+      name: Switch Entities
+      description: Specific switch entities to unbind (leave empty to remove all)
+      required: false
+      selector:
+        entity:
+          domain: switch
+          multiple: true
