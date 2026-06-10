@@ -131,3 +131,6 @@ dmypy.json
 
 # Windows
 Thumbs.db
+
+# Ruff
+.ruff_cache/

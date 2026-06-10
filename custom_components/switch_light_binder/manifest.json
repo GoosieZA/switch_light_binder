@@ -1,13 +1,12 @@
 {
   "domain": "switch_light_binder",
   "name": "Switch Light Binder",
-  "version": "1.0.0",
-  "documentation": "https://github.com/GoosieZA/switch_light_binder",
-  "issue_tracker": "https://github.com/GoosieZA/switch_light_binder/issues",
-  "dependencies": [],
   "codeowners": ["@GoosieZA"],
-  "requirements": [],
   "config_flow": true,
-  "iot_class": "local_push",
-  "integration_type": "hub"
+  "documentation": "https://github.com/GoosieZA/switch_light_binder",
+  "integration_type": "helper",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/GoosieZA/switch_light_binder/issues",
+  "requirements": [],
+  "version": "2.0.0"
 }

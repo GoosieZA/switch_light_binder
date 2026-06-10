@@ -1,0 +1,17 @@
+{
+  "entity": {
+    "switch": {
+      "binding_enabled": {
+        "default": "mdi:link-variant",
+        "state": {
+          "off": "mdi:link-variant-off"
+        }
+      }
+    }
+  },
+  "services": {
+    "sync": {
+      "service": "mdi:sync"
+    }
+  }
+}

@@ -1,71 +1,99 @@
+"""The Switch Light Binder integration."""
+
 from __future__ import annotations
 
 import logging
-from typing import Any
 
-import voluptuous as vol
-
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.typing import ConfigType
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN
-from .coordinator import SwitchLightBinderCoordinator
+from .binder import SwitchLightBinder
+from .const import (
+    CONF_LIGHT,
+    CONF_SWITCHES,
+    DOMAIN,
+    LEGACY_CONF_BINDINGS,
+    LEGACY_STORAGE_KEY,
+    LEGACY_STORAGE_VERSION,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = []
+PLATFORMS: list[Platform] = [Platform.SWITCH]
 
-ADD_BINDING_SCHEMA = vol.Schema({
-    vol.Required("light_entity_id"): cv.entity_id,
-    vol.Required("switch_entity_ids"): vol.All(cv.ensure_list, [cv.entity_id]),
-})
-
-REMOVE_BINDING_SCHEMA = vol.Schema({
-    vol.Required("light_entity_id"): cv.entity_id,
-    vol.Optional("switch_entity_ids"): vol.All(cv.ensure_list, [cv.entity_id]),
-})
+type SwitchLightBinderConfigEntry = ConfigEntry[SwitchLightBinder]
 
 
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    hass.data.setdefault(DOMAIN, {})
-    return True
+async def async_setup_entry(
+    hass: HomeAssistant, entry: SwitchLightBinderConfigEntry
+) -> bool:
+    """Set up a binding from a config entry."""
+    if CONF_LIGHT not in entry.options:
+        # v1 stored all bindings in a single entry plus a storage file.
+        await _async_migrate_legacy_entry(hass, entry)
+        return True
 
-
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    coordinator = SwitchLightBinderCoordinator(hass, entry)
-    await coordinator.async_setup()
-    
-    hass.data[DOMAIN][entry.entry_id] = coordinator
-
-    async def add_binding(call: ServiceCall) -> None:
-        light_entity_id = call.data["light_entity_id"]
-        switch_entity_ids = call.data["switch_entity_ids"]
-        await coordinator.add_binding(light_entity_id, switch_entity_ids)
-
-    async def remove_binding(call: ServiceCall) -> None:
-        light_entity_id = call.data["light_entity_id"]
-        switch_entity_ids = call.data.get("switch_entity_ids")
-        await coordinator.remove_binding(light_entity_id, switch_entity_ids)
-
-    hass.services.async_register(
-        DOMAIN, "add_binding", add_binding, schema=ADD_BINDING_SCHEMA
+    binder = SwitchLightBinder(
+        hass, entry.options[CONF_LIGHT], entry.options[CONF_SWITCHES]
     )
-    hass.services.async_register(
-        DOMAIN, "remove_binding", remove_binding, schema=REMOVE_BINDING_SCHEMA
-    )
+    entry.runtime_data = binder
+    await binder.async_start()
+    entry.async_on_unload(binder.async_stop)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    coordinator = hass.data[DOMAIN].pop(entry.entry_id)
-    await coordinator.async_unload()
-    
-    if not hass.data[DOMAIN]:
-        hass.services.async_remove(DOMAIN, "add_binding")
-        hass.services.async_remove(DOMAIN, "remove_binding")
-    
+async def async_unload_entry(
+    hass: HomeAssistant, entry: SwitchLightBinderConfigEntry
+) -> bool:
+    """Unload a binding."""
+    if CONF_LIGHT not in entry.options:
+        return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Migrate a config entry to the current version."""
+    if entry.version == 1:
+        # The real migration happens in async_setup_entry, which replaces
+        # the v1 entry with one entry per stored binding.
+        hass.config_entries.async_update_entry(entry, version=2)
     return True
+
+
+async def _async_update_listener(
+    hass: HomeAssistant, entry: SwitchLightBinderConfigEntry
+) -> None:
+    """Reload the binding when its options change."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def _async_migrate_legacy_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Convert v1 storage-file bindings into per-binding config entries."""
+    store: Store = Store(hass, LEGACY_STORAGE_VERSION, LEGACY_STORAGE_KEY)
+    stored = await store.async_load() or {}
+    bindings: dict[str, list[str]] = stored.get(LEGACY_CONF_BINDINGS, {})
+
+    for light_entity_id, switch_entity_ids in bindings.items():
+        _LOGGER.info(
+            "Migrating v1 binding %s -> %s to a config entry",
+            light_entity_id,
+            switch_entity_ids,
+        )
+        hass.async_create_task(
+            hass.config_entries.flow.async_init(
+                DOMAIN,
+                context={"source": SOURCE_IMPORT},
+                data={
+                    CONF_LIGHT: light_entity_id,
+                    CONF_SWITCHES: switch_entity_ids,
+                },
+            )
+        )
+
+    await store.async_remove()
+    hass.async_create_task(hass.config_entries.async_remove(entry.entry_id))

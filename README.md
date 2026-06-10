@@ -1,190 +1,78 @@
-# Switch Light Binder - Home Assistant Integration
+# Switch Light Binder
 
-A custom Home Assistant integration that allows you to bind multiple switches to a single light, creating synchronized 2-way (or multi-way) switch behavior similar to traditional electrical wiring.
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Validate](https://github.com/GoosieZA/switch_light_binder/actions/workflows/validate.yaml/badge.svg)](https://github.com/GoosieZA/switch_light_binder/actions/workflows/validate.yaml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+A Home Assistant helper integration that binds one or more switches to a light, recreating true 2-way (and multi-way) switching in software. Toggle any bound switch and the light follows; toggle the light and every switch follows — exactly like traditional multi-way electrical wiring.
+
+Originally built to keep **Sonoff Switch Mates** in sync, but it works with any `switch` and `light` entities.
 
 ## Features
 
-- Bind one or more switches to any light entity
-- Automatic synchronization: when the light state changes, all bound switches update to match
-- True 2-way behavior: any bound switch can control the light, and all other switches sync automatically
-- Perfect for Sonoff Switch Mates and similar smart switches
-- **Complete Web UI**: Manage bindings through Home Assistant's interface
-- Persistent storage of bindings across Home Assistant restarts
-- Easy setup through the UI
-- Service calls for automation integration
+- **Fully UI-driven** — create, edit, and delete bindings from Settings → Devices & Services. No YAML, no service calls needed.
+- **True multi-way switching** — bind 2, 3, or more switches to a single light; every member stays in sync.
+- **Pause without deleting** — each binding gets an **Enabled** toggle entity, handy for automations or maintenance.
+- **Robust loop prevention** — uses Home Assistant's context mechanism, so the binder never reacts to its own service calls.
+- **Smart syncing** — entities already in the right state are left alone; brightness/attribute changes don't trigger pointless calls.
+- **Survives restarts** — bindings are config entries; switches realign with the light when Home Assistant starts.
 
 ## Installation
 
-### HACS (Recommended)
+### HACS (recommended)
 
-1. **Add Custom Repository**
-   - Go to HACS → Integrations
-   - Click the three dots menu → Custom repositories
-   - Add repository URL: `https://github.com/GoosieZA/switch_light_binder`
-   - Category: Integration
-   - Click Add
+1. In HACS, open **⋮ → Custom repositories**.
+2. Add `https://github.com/GoosieZA/switch_light_binder` with category **Integration**.
+3. Search for **Switch Light Binder**, download it, and restart Home Assistant.
 
-2. **Install Integration**
-   - Search for "Switch Light Binder" in HACS
-   - Click Download
-   - Restart Home Assistant
+### Manual
 
-### Manual Installation
+Copy `custom_components/switch_light_binder` into your Home Assistant `config/custom_components/` directory and restart Home Assistant.
 
-1. **Download the Integration**
-   ```bash
-   git clone https://github.com/GoosieZA/switch_light_binder.git
-   cd switch_light_binder
-   ```
+## Usage
 
-2. **Copy to Home Assistant**
-   ```bash
-   # Replace with your actual Home Assistant config path
-   ./dev.sh install /path/to/your/homeassistant/config
-   ```
-   
-   Or manually:
-   ```bash
-   cp -r custom_components/switch_light_binder /path/to/homeassistant/config/custom_components/
-   ```
+### Create a binding
 
-3. **Restart Home Assistant**
-   - Go to Settings → System → Restart
-   - Or restart from command line if using supervised installation
+1. Go to **Settings → Devices & Services → Add Integration**.
+2. Search for **Switch Light Binder**.
+3. Pick the light, select the switches to bind to it, optionally give the binding a name, and submit.
 
-## Setup
+Each binding shows up as its own entry. Repeat for every light you want to bind.
 
-1. Go to Settings → Devices & Services
-2. Click "Add Integration"
-3. Search for "Switch Light Binder"
-4. Follow the setup wizard
+### Edit a binding
 
-## Managing Bindings
+Open the binding's entry under **Settings → Devices & Services → Switch Light Binder** and click **Configure** to change the light or switches. Use the entry's ⋮ menu to rename or delete it.
 
-### Using the Web UI (Recommended)
+### Pause a binding
 
-1. Go to Settings → Devices & Services
-2. Find "Switch Light Binder" and click **Configure**
-3. Choose from the menu:
-   - **Add New Binding**: Create new switch-light bindings
-   - **View Current Bindings**: See all configured bindings
-   - **Remove Binding**: Remove or modify existing bindings
+Every binding exposes a `switch.<name>_enabled` entity. Turn it off to pause syncing (for example from an automation); turning it back on immediately realigns the switches with the light.
 
-See the [UI Guide](UI_GUIDE.md) for detailed instructions.
+### Force a re-sync
 
-### Using Services
-
-#### Add Binding
-
-Bind switches to a light:
+If a device misses a command, call the `switch_light_binder.sync` service targeting the binding's Enabled entity:
 
 ```yaml
-service: switch_light_binder.add_binding
-data:
-  light_entity_id: light.kitchen
-  switch_entity_ids:
-    - switch.kitchen_switch_1
-    - switch.kitchen_switch_2
+service: switch_light_binder.sync
+target:
+  entity_id: switch.kitchen_enabled
 ```
 
-#### Remove Binding
+## How it works
 
-Remove specific switches from a binding:
+The integration listens for state changes on every entity in a binding:
 
-```yaml
-service: switch_light_binder.remove_binding
-data:
-  light_entity_id: light.kitchen
-  switch_entity_ids:
-    - switch.kitchen_switch_1
-```
+- The **light** changes → all bound switches are driven to match.
+- A **switch** changes → the light and the other switches are driven to match.
 
-Remove all bindings for a light:
+Service calls issued by the binder are tagged with their own context, and state changes carrying that context are ignored — so updates never echo back and forth. Entities that are already in the desired state are skipped entirely.
 
-```yaml
-service: switch_light_binder.remove_binding
-data:
-  light_entity_id: light.kitchen
-```
+## Upgrading from v1
 
-### Example Use Cases
-
-#### Kitchen 2-Way Switches
-```yaml
-# Bind two kitchen switches to the kitchen light
-service: switch_light_binder.add_binding
-data:
-  light_entity_id: light.kitchen_ceiling
-  switch_entity_ids:
-    - switch.kitchen_entrance
-    - switch.kitchen_island
-```
-
-#### Hallway 3-Way Switches
-```yaml
-# Bind three hallway switches to the hallway light
-service: switch_light_binder.add_binding
-data:
-  light_entity_id: light.hallway
-  switch_entity_ids:
-    - switch.hallway_front
-    - switch.hallway_middle  
-    - switch.hallway_back
-```
-
-### Automation Example
-
-You can also set up bindings through automations:
-
-```yaml
-automation:
-  - alias: "Setup Kitchen Switch Binding"
-    trigger:
-      - platform: homeassistant
-        event: start
-    action:
-      - service: switch_light_binder.add_binding
-        data:
-          light_entity_id: light.kitchen
-          switch_entity_ids:
-            - switch.kitchen_switch_1
-            - switch.kitchen_switch_2
-```
-
-## How It Works
-
-1. **State Monitoring**: The integration monitors state changes for all bound lights and switches
-2. **Synchronization**: When any entity in a binding changes state:
-   - If a light changes, all bound switches update to match
-   - If a switch changes, the bound light and all other switches update to match
-3. **Conflict Prevention**: The integration prevents infinite loops by tracking which entities are currently being updated
-4. **Persistence**: All bindings are saved to storage and restored on restart
-
-## Supported Entities
-
-- **Lights**: Any entity in the `light` domain
-- **Switches**: Any entity in the `switch` domain
-
-The integration uses the standard `turn_on` and `turn_off` services, so it should work with any compatible entities.
+Bindings created with v1 (via the `add_binding` service and the old options menu) are **migrated automatically**: on first start after upgrading, each stored binding becomes its own config entry and the old storage file is removed. The `add_binding`/`remove_binding` services are gone — manage bindings from the UI instead.
 
 ## Troubleshooting
 
-### Common Issues
-
-1. **Switches not syncing**: 
-   - Check that all entities exist and are responsive
-   - Verify the entities support `turn_on`/`turn_off` services
-
-2. **Binding not persisting**:
-   - Ensure Home Assistant has write permissions to the storage directory
-   - Check the logs for any storage-related errors
-
-3. **Performance issues**:
-   - The integration processes state changes quickly, but if you have many bindings, consider the load on your system
-
-### Debugging
-
-Enable debug logging by adding this to your `configuration.yaml`:
+Enable debug logging in `configuration.yaml`:
 
 ```yaml
 logger:
@@ -192,10 +80,18 @@ logger:
     custom_components.switch_light_binder: debug
 ```
 
-## Support
+Common issues:
 
-If you encounter issues or have feature requests, please open an issue on the GitHub repository.
+- **Switches don't sync** — confirm the entities support `turn_on`/`turn_off` and are responsive on their own.
+- **Binding seems inactive** — check the binding's **Enabled** entity hasn't been turned off.
+
+## Development
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
+.venv/bin/pytest
+```
 
 ## License
 
-This project is licensed under the MIT License.
+[MIT](LICENSE)

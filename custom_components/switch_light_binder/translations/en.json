@@ -1,86 +1,63 @@
 {
+  "title": "Switch Light Binder",
   "config": {
     "step": {
       "user": {
-        "title": "Switch Light Binder Setup",
-        "description": "Set up the Switch Light Binder integration to synchronize switches with lights.",
+        "title": "Bind switches to a light",
+        "description": "The light and the selected switches will be kept in the same on/off state: toggling any switch controls the light, and the light's state is mirrored back to every switch.",
         "data": {
-          "name": "Integration Name"
+          "name": "Name",
+          "light_entity_id": "Light",
+          "switch_entity_ids": "Switches"
+        },
+        "data_description": {
+          "name": "Defaults to the light's name if left empty.",
+          "light_entity_id": "The light to control.",
+          "switch_entity_ids": "The switches that should stay in sync with the light."
         }
       }
     },
     "error": {
-      "unknown": "Unexpected error occurred."
+      "no_switches": "Select at least one switch.",
+      "light_already_bound": "This light already has a binding. Edit the existing binding instead.",
+      "switch_already_bound": "One of the selected switches is already part of another binding."
     },
     "abort": {
-      "already_configured": "Integration is already configured."
+      "already_configured": "This binding already exists."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Manage Switch Light Bindings",
-        "menu_options": {
-          "add_binding": "Add New Binding",
-          "manage_bindings": "View Current Bindings", 
-          "remove_binding": "Remove Binding"
-        }
-      },
-      "add_binding": {
-        "title": "Add Switch Light Binding",
-        "description": "Select a light and switches to bind together for synchronized control.",
+        "title": "Edit binding",
+        "description": "Change the light or the switches in this binding.",
         "data": {
-          "light_entity_id": "Light Entity",
-          "switch_entity_ids": "Switch Entities"
-        }
-      },
-      "manage_bindings": {
-        "title": "Current Bindings",
-        "description": "Current switch-light bindings:\n\n{bindings}",
-        "data": {}
-      },
-      "remove_binding": {
-        "title": "Remove Switch Light Binding", 
-        "description": "Select a light to remove bindings from. Leave switches empty to remove all.",
-        "data": {
-          "light_entity_id": "Light Entity",
-          "switch_entity_ids": "Switch Entities (optional)"
+          "light_entity_id": "Light",
+          "switch_entity_ids": "Switches"
+        },
+        "data_description": {
+          "light_entity_id": "The light to control.",
+          "switch_entity_ids": "The switches that should stay in sync with the light."
         }
       }
     },
     "error": {
-      "add_failed": "Failed to add binding. Check that entities exist and are valid.",
-      "remove_failed": "Failed to remove binding. Please try again."
+      "no_switches": "Select at least one switch.",
+      "light_already_bound": "This light already has a binding. Edit the existing binding instead.",
+      "switch_already_bound": "One of the selected switches is already part of another binding."
+    }
+  },
+  "entity": {
+    "switch": {
+      "binding_enabled": {
+        "name": "Enabled"
+      }
     }
   },
   "services": {
-    "add_binding": {
-      "name": "Add Binding",
-      "description": "Bind one or more switches to a light for synchronized control",
-      "fields": {
-        "light_entity_id": {
-          "name": "Light Entity",
-          "description": "The light entity to bind switches to"
-        },
-        "switch_entity_ids": {
-          "name": "Switch Entities", 
-          "description": "The switch entities to bind to the light"
-        }
-      }
-    },
-    "remove_binding": {
-      "name": "Remove Binding",
-      "description": "Remove binding between switches and a light",
-      "fields": {
-        "light_entity_id": {
-          "name": "Light Entity",
-          "description": "The light entity to remove bindings from"
-        },
-        "switch_entity_ids": {
-          "name": "Switch Entities",
-          "description": "Specific switch entities to unbind (leave empty to remove all)"
-        }
-      }
+    "sync": {
+      "name": "Sync",
+      "description": "Force the bound switches to match the light's current state."
     }
   }
 }
