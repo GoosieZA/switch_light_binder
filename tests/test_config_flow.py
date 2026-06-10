@@ -82,6 +82,32 @@ async def test_user_flow_rejects_duplicates(hass: HomeAssistant) -> None:
     assert result["errors"] == {CONF_SWITCHES: "switch_already_bound"}
 
 
+async def test_user_flow_rejects_own_enabled_switch(
+    hass: HomeAssistant, mock_light_services: None
+) -> None:
+    """The Enabled switch of an existing binding cannot be bound."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=2,
+        title="Kitchen",
+        options={CONF_LIGHT: "light.kitchen", CONF_SWITCHES: ["switch.kitchen_a"]},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("switch.kitchen_enabled") is not None
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_LIGHT: "light.other", CONF_SWITCHES: ["switch.kitchen_enabled"]},
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_SWITCHES: "own_switch"}
+
+
 async def test_options_flow_edits_binding(
     hass: HomeAssistant, mock_light_services: None
 ) -> None:

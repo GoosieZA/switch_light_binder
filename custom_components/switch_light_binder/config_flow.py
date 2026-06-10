@@ -13,6 +13,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from .const import CONF_LIGHT, CONF_SWITCHES, DOMAIN
@@ -34,6 +35,15 @@ def _validate_binding(
     if not switch_entity_ids:
         errors[CONF_SWITCHES] = "no_switches"
         return errors
+
+    ent_reg = er.async_get(hass)
+    for switch_id in switch_entity_ids:
+        registry_entry = ent_reg.async_get(switch_id)
+        if registry_entry is not None and registry_entry.platform == DOMAIN:
+            # Binding a binding's own Enabled switch would let one binding
+            # pause another (or itself) mid-sync.
+            errors[CONF_SWITCHES] = "own_switch"
+            return errors
 
     for entry in hass.config_entries.async_entries(DOMAIN):
         if entry.entry_id == exclude_entry_id:

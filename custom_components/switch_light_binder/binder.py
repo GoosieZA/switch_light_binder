@@ -42,9 +42,12 @@ class SwitchLightBinder:
         self.hass = hass
         self.light_entity_id = light_entity_id
         self.switch_entity_ids = list(switch_entity_ids)
-        self.enabled = True
+        # Starts paused; the Enabled switch entity turns syncing on once it
+        # has restored its previous state, so a paused binding never syncs
+        # during the startup window before the restore lands.
+        self.enabled = False
         self._unsub: CALLBACK_TYPE | None = None
-        self._own_context_ids: deque[str] = deque(maxlen=32)
+        self._own_context_ids: deque[str] = deque(maxlen=128)
         self._sync_lock = asyncio.Lock()
 
     @property
@@ -52,12 +55,12 @@ class SwitchLightBinder:
         """All entities that are part of this binding."""
         return [self.light_entity_id, *self.switch_entity_ids]
 
-    async def async_start(self) -> None:
-        """Subscribe to state changes and align switches with the light."""
+    @callback
+    def async_start(self) -> None:
+        """Subscribe to state changes for all bound entities."""
         self._unsub = async_track_state_change_event(
             self.hass, self.entity_ids, self._handle_state_event
         )
-        await self.async_sync_from_light()
 
     @callback
     def async_stop(self) -> None:
@@ -91,8 +94,14 @@ class SwitchLightBinder:
         old_state = event.data["old_state"]
         if new_state is None or new_state.state not in (STATE_ON, STATE_OFF):
             return
+        if old_state is None or old_state.state not in (STATE_ON, STATE_OFF):
+            # The entity just appeared (startup, reload) or came back from
+            # unavailable. Its state may be stale, so it must not drive the
+            # binding; realign everything from the light instead.
+            self.hass.async_create_task(self.async_sync_from_light())
+            return
         # Attribute-only updates (e.g. brightness) keep the same state.
-        if old_state is not None and old_state.state == new_state.state:
+        if old_state.state == new_state.state:
             return
 
         self.hass.async_create_task(
@@ -100,8 +109,17 @@ class SwitchLightBinder:
         )
 
     async def _async_apply(self, state: str, source: str) -> None:
-        """Call turn_on/turn_off on every member that is not already in state."""
+        """Call turn_on/turn_off on every member except the source.
+
+        Members that already report the target state are commanded anyway:
+        the state machine can lag behind in-flight commands (a slow device
+        still confirming a previous sync), and skipping based on it can
+        leave the binding permanently desynced. The calls are idempotent.
+        """
         async with self._sync_lock:
+            # The binding may have been paused while this sync was queued.
+            if not self.enabled:
+                return
             context = Context()
             self._own_context_ids.append(context.id)
             service = SERVICE_TURN_ON if state == STATE_ON else SERVICE_TURN_OFF
@@ -111,7 +129,8 @@ class SwitchLightBinder:
                 if entity_id == source:
                     continue
                 current = self.hass.states.get(entity_id)
-                if current is not None and current.state == state:
+                if current is None or current.state not in (STATE_ON, STATE_OFF):
+                    # Missing or unavailable; it is realigned when it returns.
                     continue
                 pending.append(
                     (

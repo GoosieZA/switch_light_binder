@@ -20,7 +20,8 @@
     "error": {
       "no_switches": "Select at least one switch.",
       "light_already_bound": "This light already has a binding. Edit the existing binding instead.",
-      "switch_already_bound": "One of the selected switches is already part of another binding."
+      "switch_already_bound": "One of the selected switches is already part of another binding.",
+      "own_switch": "Binding control switches created by this integration cannot be bound."
     },
     "abort": {
       "already_configured": "This binding already exists."
@@ -44,7 +45,8 @@
     "error": {
       "no_switches": "Select at least one switch.",
       "light_already_bound": "This light already has a binding. Edit the existing binding instead.",
-      "switch_already_bound": "One of the selected switches is already part of another binding."
+      "switch_already_bound": "One of the selected switches is already part of another binding.",
+      "own_switch": "Binding control switches created by this integration cannot be bound."
     }
   },
   "entity": {

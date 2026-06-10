@@ -50,11 +50,15 @@ class BindingEnabledSwitch(SwitchEntity, RestoreEntity):
         )
 
     async def async_added_to_hass(self) -> None:
-        """Restore the previous enabled state."""
+        """Restore the previous enabled state, then run the initial sync.
+
+        The binder starts paused; unless it was paused before the restart,
+        enabling it here also schedules the initial sync from the light.
+        """
         await super().async_added_to_hass()
         last_state = await self.async_get_last_state()
-        if last_state is not None and last_state.state == STATE_OFF:
-            self._binder.enabled = False
+        if last_state is None or last_state.state != STATE_OFF:
+            self._binder.set_enabled(True)
 
     @property
     def is_on(self) -> bool:
